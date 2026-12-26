@@ -1,6 +1,5 @@
-// Package pgxgcp provides Google Cloud integrations for pgx v5, including a
-// Cloud SQL connector and pgxcache backends for Firestore, Datastore, and
-// Cloud Storage.
+// Package pgxgcp provides Google Cloud SQL connectivity for pgx v5 via the
+// Cloud SQL Go Connector.
 package pgxgcp
 
 import (
@@ -23,7 +22,7 @@ type Connector struct {
 }
 
 // NewConnector creates a new [Connector] configured with opts.
-func NewConnector(ctx context.Context, opts ...ConnectorOption) (*Connector, error) {
+func NewConnector(ctx context.Context, opts ...Option) (*Connector, error) {
 	cfg := newConnectorConfig(opts...)
 
 	dialer, err := cloudsqlconn.NewDialer(ctx, cfg.dialerOptions...)
