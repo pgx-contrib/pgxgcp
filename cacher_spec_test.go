@@ -16,6 +16,43 @@ import (
 )
 
 var _ = Describe("FirestoreQueryCacher", func() {
+	Describe("Validation", func() {
+		ctx := context.Background()
+		key := &pgxcache.QueryKey{SQL: "SELECT 1"}
+		item := &pgxcache.QueryItem{CommandTag: "SELECT"}
+
+		It("returns errors on nil receiver, nil client, empty collection, or nil key/item", func() {
+			var nilCacher *pgxgcp.FirestoreQueryCacher
+			_, err := nilCacher.Get(ctx, key)
+			Expect(err).To(HaveOccurred())
+			Expect(nilCacher.Set(ctx, key, item, time.Minute)).To(HaveOccurred())
+			Expect(nilCacher.Reset(ctx)).To(HaveOccurred())
+
+			empty := &pgxgcp.FirestoreQueryCacher{}
+			_, err = empty.Get(ctx, key)
+			Expect(err).To(HaveOccurred())
+			Expect(empty.Set(ctx, key, item, time.Minute)).To(HaveOccurred())
+			Expect(empty.Reset(ctx)).To(HaveOccurred())
+
+			noCollection := &pgxgcp.FirestoreQueryCacher{Client: &firestore.Client{}}
+			_, err = noCollection.Get(ctx, key)
+			Expect(err).To(HaveOccurred())
+			Expect(noCollection.Set(ctx, key, item, time.Minute)).To(HaveOccurred())
+			Expect(noCollection.Reset(ctx)).To(HaveOccurred())
+
+			valid := pgxgcp.NewFirestoreQueryCacher(&firestore.Client{}, "queries")
+			_, err = valid.Get(ctx, nil)
+			Expect(err).To(HaveOccurred())
+			Expect(valid.Set(ctx, nil, item, time.Minute)).To(HaveOccurred())
+			Expect(valid.Set(ctx, key, nil, time.Minute)).To(HaveOccurred())
+			Expect(valid.Delete(ctx, nil)).To(HaveOccurred())
+			Expect(nilCacher.Delete(ctx, key)).To(HaveOccurred())
+			Expect(empty.Delete(ctx, key)).To(HaveOccurred())
+			Expect(noCollection.Delete(ctx, key)).To(HaveOccurred())
+			Expect(valid.Close()).To(Succeed())
+		})
+	})
+
 	// -------------------------------------------------------------------------
 	Describe("Integration", Ordered, func() {
 		var (
@@ -84,6 +121,43 @@ var _ = Describe("FirestoreQueryCacher", func() {
 })
 
 var _ = Describe("DatastoreQueryCacher", func() {
+	Describe("Validation", func() {
+		ctx := context.Background()
+		key := &pgxcache.QueryKey{SQL: "SELECT 1"}
+		item := &pgxcache.QueryItem{CommandTag: "SELECT"}
+
+		It("returns errors on nil receiver, nil client, empty kind, or nil key/item", func() {
+			var nilCacher *pgxgcp.DatastoreQueryCacher
+			_, err := nilCacher.Get(ctx, key)
+			Expect(err).To(HaveOccurred())
+			Expect(nilCacher.Set(ctx, key, item, time.Minute)).To(HaveOccurred())
+			Expect(nilCacher.Reset(ctx)).To(HaveOccurred())
+
+			empty := &pgxgcp.DatastoreQueryCacher{}
+			_, err = empty.Get(ctx, key)
+			Expect(err).To(HaveOccurred())
+			Expect(empty.Set(ctx, key, item, time.Minute)).To(HaveOccurred())
+			Expect(empty.Reset(ctx)).To(HaveOccurred())
+
+			noKind := &pgxgcp.DatastoreQueryCacher{Client: &datastore.Client{}}
+			_, err = noKind.Get(ctx, key)
+			Expect(err).To(HaveOccurred())
+			Expect(noKind.Set(ctx, key, item, time.Minute)).To(HaveOccurred())
+			Expect(noKind.Reset(ctx)).To(HaveOccurred())
+
+			valid := pgxgcp.NewDatastoreQueryCacher(&datastore.Client{}, "queries")
+			_, err = valid.Get(ctx, nil)
+			Expect(err).To(HaveOccurred())
+			Expect(valid.Set(ctx, nil, item, time.Minute)).To(HaveOccurred())
+			Expect(valid.Set(ctx, key, nil, time.Minute)).To(HaveOccurred())
+			Expect(valid.Delete(ctx, nil)).To(HaveOccurred())
+			Expect(nilCacher.Delete(ctx, key)).To(HaveOccurred())
+			Expect(empty.Delete(ctx, key)).To(HaveOccurred())
+			Expect(noKind.Delete(ctx, key)).To(HaveOccurred())
+			Expect(valid.Close()).To(Succeed())
+		})
+	})
+
 	// -------------------------------------------------------------------------
 	Describe("Integration", Ordered, func() {
 		var (
@@ -152,6 +226,43 @@ var _ = Describe("DatastoreQueryCacher", func() {
 })
 
 var _ = Describe("StorageQueryCacher", func() {
+	Describe("Validation", func() {
+		ctx := context.Background()
+		key := &pgxcache.QueryKey{SQL: "SELECT 1"}
+		item := &pgxcache.QueryItem{CommandTag: "SELECT"}
+
+		It("returns errors on nil receiver, nil client, empty bucket, or nil key/item", func() {
+			var nilCacher *pgxgcp.StorageQueryCacher
+			_, err := nilCacher.Get(ctx, key)
+			Expect(err).To(HaveOccurred())
+			Expect(nilCacher.Set(ctx, key, item, time.Minute)).To(HaveOccurred())
+			Expect(nilCacher.Reset(ctx)).To(HaveOccurred())
+
+			empty := &pgxgcp.StorageQueryCacher{}
+			_, err = empty.Get(ctx, key)
+			Expect(err).To(HaveOccurred())
+			Expect(empty.Set(ctx, key, item, time.Minute)).To(HaveOccurred())
+			Expect(empty.Reset(ctx)).To(HaveOccurred())
+
+			noBucket := &pgxgcp.StorageQueryCacher{Client: &storage.Client{}}
+			_, err = noBucket.Get(ctx, key)
+			Expect(err).To(HaveOccurred())
+			Expect(noBucket.Set(ctx, key, item, time.Minute)).To(HaveOccurred())
+			Expect(noBucket.Reset(ctx)).To(HaveOccurred())
+
+			valid := pgxgcp.NewStorageQueryCacher(&storage.Client{}, "queries")
+			_, err = valid.Get(ctx, nil)
+			Expect(err).To(HaveOccurred())
+			Expect(valid.Set(ctx, nil, item, time.Minute)).To(HaveOccurred())
+			Expect(valid.Set(ctx, key, nil, time.Minute)).To(HaveOccurred())
+			Expect(valid.Delete(ctx, nil)).To(HaveOccurred())
+			Expect(nilCacher.Delete(ctx, key)).To(HaveOccurred())
+			Expect(empty.Delete(ctx, key)).To(HaveOccurred())
+			Expect(noBucket.Delete(ctx, key)).To(HaveOccurred())
+			Expect(valid.Close()).To(Succeed())
+		})
+	})
+
 	// -------------------------------------------------------------------------
 	Describe("Integration", Ordered, func() {
 		var (

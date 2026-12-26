@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/pgx-contrib/pgxgcp)](https://github.com/pgx-contrib/pgxgcp/releases)
 [![Go Reference](https://pkg.go.dev/badge/github.com/pgx-contrib/pgxgcp.svg)](https://pkg.go.dev/github.com/pgx-contrib/pgxgcp)
 [![License](https://img.shields.io/github/license/pgx-contrib/pgxgcp)](LICENSE)
-[![Go Version](https://img.shields.io/github/go-mod/go-version/pgx-contrib/pgxgcp)](go.mod)
+[![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](https://go.dev)
 [![pgx](https://img.shields.io/badge/pgx-v5-blue)](https://github.com/jackc/pgx)
 [![GCP](https://img.shields.io/badge/GCP-Cloud_SQL-4285F4)](https://cloud.google.com/sql)
 
@@ -27,7 +27,7 @@ go get github.com/pgx-contrib/pgxgcp
 
 ### Connector (Cloud SQL)
 
-The `Connector` uses the Cloud SQL Proxy dialer to connect to Cloud SQL instances. It hooks into `pgx.ConnConfig.BeforeConnect` and replaces the dial function when `GOOGLE_APPLICATION_CREDENTIALS` is set.
+The `Connector` uses the Cloud SQL Proxy dialer to connect to Cloud SQL instances. It hooks into `pgx.ConnConfig.BeforeConnect` and configures `DialFunc` to dial the Cloud SQL instance specified in `conn.Host`.
 
 ```go
 config, err := pgxpool.ParseConfig(os.Getenv("PGX_DATABASE_URL"))
@@ -37,10 +37,11 @@ if err != nil {
 
 ctx := context.TODO()
 // Create a new pgxgcp.Connector
-connector, err := pgxgcp.Connect(ctx)
+connector, err := pgxgcp.NewConnector(ctx)
 if err != nil {
     panic(err)
 }
+defer connector.Close()
 
 // Set BeforeConnect hook to connector.BeforeConnect
 config.BeforeConnect = connector.BeforeConnect
@@ -82,20 +83,15 @@ if err != nil {
 }
 
 // Create a new cacher
-cacher := &pgxgcp.FirestoreQueryCacher{
-    Client:     client,
-    Collection: "queries",
-}
+cacher := pgxgcp.NewFirestoreQueryCacher(client, "queries")
 
 // create a new querier
-querier := &pgxcache.Querier{
-    Options: &pgxcache.QueryOptions{
-        MaxLifetime: 30 * time.Second,
-        MaxRows:     1,
-    },
-    Cacher:  cacher,
-    Querier: conn,
-}
+querier := pgxcache.New(
+    conn,
+    pgxcache.WithCacher(cacher),
+    pgxcache.WithMaxLifetime(30*time.Second),
+    pgxcache.WithMaxRows(1),
+)
 
 rows, err := querier.Query(context.TODO(), "SELECT * from customer")
 ```
@@ -112,20 +108,15 @@ if err != nil {
 }
 
 // Create a new cacher
-cacher := &pgxgcp.DatastoreQueryCacher{
-    Client: client,
-    Kind:   "queries",
-}
+cacher := pgxgcp.NewDatastoreQueryCacher(client, "queries")
 
 // create a new querier
-querier := &pgxcache.Querier{
-    Options: &pgxcache.QueryOptions{
-        MaxLifetime: 30 * time.Second,
-        MaxRows:     1,
-    },
-    Cacher:  cacher,
-    Querier: conn,
-}
+querier := pgxcache.New(
+    conn,
+    pgxcache.WithCacher(cacher),
+    pgxcache.WithMaxLifetime(30*time.Second),
+    pgxcache.WithMaxRows(1),
+)
 
 rows, err := querier.Query(context.TODO(), "SELECT * from customer")
 ```
@@ -142,20 +133,15 @@ if err != nil {
 }
 
 // Create a new cacher
-cacher := &pgxgcp.StorageQueryCacher{
-    Client: client,
-    Bucket: "queries",
-}
+cacher := pgxgcp.NewStorageQueryCacher(client, "queries")
 
 // create a new querier
-querier := &pgxcache.Querier{
-    Options: &pgxcache.QueryOptions{
-        MaxLifetime: 30 * time.Second,
-        MaxRows:     1,
-    },
-    Cacher:  cacher,
-    Querier: conn,
-}
+querier := pgxcache.New(
+    conn,
+    pgxcache.WithCacher(cacher),
+    pgxcache.WithMaxLifetime(30*time.Second),
+    pgxcache.WithMaxRows(1),
+)
 
 rows, err := querier.Query(context.TODO(), "SELECT * from customer")
 ```

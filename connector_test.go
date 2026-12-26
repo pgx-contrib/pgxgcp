@@ -29,11 +29,50 @@ var _ = Describe("Connector", func() {
 			Expect(conn.DialFunc).NotTo(BeNil())
 		})
 
-		It("always returns nil", func() {
+		It("returns an error when invoking DialFunc with a nil dialer", func() {
 			connector := &pgxgcp.Connector{}
 
 			conn := &pgx.ConnConfig{}
+			conn.Host = "project:region:instance"
+
 			Expect(connector.BeforeConnect(ctx, conn)).To(Succeed())
+			_, err := conn.DialFunc(ctx, "tcp", "project:region:instance:5432")
+			Expect(err).To(MatchError(ContainSubstring("dialer is nil")))
+		})
+
+		It("returns an error when receiver is nil", func() {
+			var connector *pgxgcp.Connector
+			Expect(connector.BeforeConnect(ctx, &pgx.ConnConfig{})).To(MatchError(ContainSubstring("connector is nil")))
+		})
+
+		It("returns an error when conn config is nil", func() {
+			connector := &pgxgcp.Connector{}
+			Expect(connector.BeforeConnect(ctx, nil)).To(MatchError(ContainSubstring("conn config is nil")))
+		})
+	})
+
+	// -------------------------------------------------------------------------
+	Describe("Close", func() {
+		It("returns nil on a nil receiver", func() {
+			var connector *pgxgcp.Connector
+			Expect(connector.Close()).To(Succeed())
+		})
+
+		It("returns nil when Dialer is nil", func() {
+			connector := &pgxgcp.Connector{}
+			Expect(connector.Close()).To(Succeed())
+		})
+	})
+
+	// -------------------------------------------------------------------------
+	Describe("Options", func() {
+		It("accepts nil options safely without panicking", func() {
+			Expect(func() {
+				_ = pgxgcp.WithDialerOptions(nil)
+				_ = pgxgcp.WithDialOptions(nil)
+				_ = pgxgcp.WithInstanceConnectionName("project:region:instance")
+				_ = pgxgcp.WithCloseClient(true)
+			}).NotTo(Panic())
 		})
 	})
 
@@ -47,7 +86,7 @@ var _ = Describe("Connector", func() {
 			}
 
 			var err error
-			connector, err = pgxgcp.Connect(ctx)
+			connector, err = pgxgcp.NewConnector(ctx)
 			Expect(err).NotTo(HaveOccurred())
 		})
 

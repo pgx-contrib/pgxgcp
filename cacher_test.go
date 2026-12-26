@@ -15,52 +15,44 @@ import (
 	"github.com/pgx-contrib/pgxgcp"
 )
 
-func ExampleFirestoreQueryCacher() {
-	config, err := pgxpool.ParseConfig(os.Getenv("PGX_DATABASE_URL"))
+func ExampleNewFirestoreQueryCacher() {
+	dsn := os.Getenv("PGX_DATABASE_URL")
+	if dsn == "" {
+		return
+	}
+
+	ctx := context.Background()
+	config, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		panic(err)
 	}
 
-	conn, err := pgxpool.NewWithConfig(context.TODO(), config)
+	conn, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		panic(err)
 	}
-	// close the connection
 	defer conn.Close()
 
-	// Create a new client
-	client, err := firestore.NewClient(context.TODO(), os.Getenv("GOOGLE_PROJECT_ID"))
+	client, err := firestore.NewClient(ctx, os.Getenv("GOOGLE_PROJECT_ID"))
 	if err != nil {
 		panic(err)
 	}
+	defer client.Close()
 
-	// Create a new cacher
-	cacher := &pgxgcp.FirestoreQueryCacher{
-		Client:     client,
-		Collection: "queries",
-	}
+	cacher := pgxgcp.NewFirestoreQueryCacher(client, "queries")
+	querier := pgxcache.New(
+		conn,
+		pgxcache.WithCacher(cacher),
+		pgxcache.WithMaxLifetime(30*time.Second),
+		pgxcache.WithMaxRows(1),
+	)
 
-	// create a new querier
-	querier := &pgxcache.Querier{
-		// set the default query options, which can be overridden by the query
-		// -- @cache-max-rows 100
-		// -- @cache-ttl 30s
-		Options: &pgxcache.QueryOptions{
-			MaxLifetime: 30 * time.Second,
-			MaxRows:     1,
-		},
-		Cacher:  cacher,
-		Querier: conn,
-	}
-
-	rows, err := querier.Query(context.TODO(), "SELECT * from customer")
+	rows, err := querier.Query(ctx, "SELECT * FROM customer")
 	if err != nil {
 		panic(err)
 	}
-	// close the rows
 	defer rows.Close()
 
-	// Customer struct must be defined
 	type Customer struct {
 		FirstName string `db:"first_name"`
 		LastName  string `db:"last_name"`
@@ -76,52 +68,44 @@ func ExampleFirestoreQueryCacher() {
 	}
 }
 
-func ExampleDatastoreQueryCacher() {
-	config, err := pgxpool.ParseConfig(os.Getenv("PGX_DATABASE_URL"))
+func ExampleNewDatastoreQueryCacher() {
+	dsn := os.Getenv("PGX_DATABASE_URL")
+	if dsn == "" {
+		return
+	}
+
+	ctx := context.Background()
+	config, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		panic(err)
 	}
 
-	conn, err := pgxpool.NewWithConfig(context.TODO(), config)
+	conn, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		panic(err)
 	}
-	// close the connection
 	defer conn.Close()
 
-	// Create a new client
-	client, err := datastore.NewClient(context.TODO(), os.Getenv("GOOGLE_PROJECT_ID"))
+	client, err := datastore.NewClient(ctx, os.Getenv("GOOGLE_PROJECT_ID"))
 	if err != nil {
 		panic(err)
 	}
+	defer client.Close()
 
-	// Create a new cacher
-	cacher := &pgxgcp.DatastoreQueryCacher{
-		Client: client,
-		Kind:   "queries",
-	}
+	cacher := pgxgcp.NewDatastoreQueryCacher(client, "queries")
+	querier := pgxcache.New(
+		conn,
+		pgxcache.WithCacher(cacher),
+		pgxcache.WithMaxLifetime(30*time.Second),
+		pgxcache.WithMaxRows(1),
+	)
 
-	// create a new querier
-	querier := &pgxcache.Querier{
-		// set the default query options, which can be overridden by the query
-		// -- @cache-max-rows 100
-		// -- @cache-ttl 30s
-		Options: &pgxcache.QueryOptions{
-			MaxLifetime: 30 * time.Second,
-			MaxRows:     1,
-		},
-		Cacher:  cacher,
-		Querier: conn,
-	}
-
-	rows, err := querier.Query(context.TODO(), "SELECT * from customer")
+	rows, err := querier.Query(ctx, "SELECT * FROM customer")
 	if err != nil {
 		panic(err)
 	}
-	// close the rows
 	defer rows.Close()
 
-	// Customer struct must be defined
 	type Customer struct {
 		FirstName string `db:"first_name"`
 		LastName  string `db:"last_name"`
@@ -137,52 +121,44 @@ func ExampleDatastoreQueryCacher() {
 	}
 }
 
-func ExampleStorageQueryCacher() {
-	config, err := pgxpool.ParseConfig(os.Getenv("PGX_DATABASE_URL"))
+func ExampleNewStorageQueryCacher() {
+	dsn := os.Getenv("PGX_DATABASE_URL")
+	if dsn == "" {
+		return
+	}
+
+	ctx := context.Background()
+	config, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		panic(err)
 	}
 
-	conn, err := pgxpool.NewWithConfig(context.TODO(), config)
+	conn, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		panic(err)
 	}
-	// close the connection
 	defer conn.Close()
 
-	// Create a new client
-	client, err := storage.NewClient(context.TODO())
+	client, err := storage.NewClient(ctx)
 	if err != nil {
 		panic(err)
 	}
+	defer client.Close()
 
-	// Create a new cacher
-	cacher := &pgxgcp.StorageQueryCacher{
-		Client: client,
-		Bucket: "queries",
-	}
+	cacher := pgxgcp.NewStorageQueryCacher(client, "queries")
+	querier := pgxcache.New(
+		conn,
+		pgxcache.WithCacher(cacher),
+		pgxcache.WithMaxLifetime(30*time.Second),
+		pgxcache.WithMaxRows(1),
+	)
 
-	// create a new querier
-	querier := &pgxcache.Querier{
-		// set the default query options, which can be overridden by the query
-		// -- @cache-max-rows 100
-		// -- @cache-ttl 30s
-		Options: &pgxcache.QueryOptions{
-			MaxLifetime: 30 * time.Second,
-			MaxRows:     1,
-		},
-		Cacher:  cacher,
-		Querier: conn,
-	}
-
-	rows, err := querier.Query(context.TODO(), "SELECT * from customer")
+	rows, err := querier.Query(ctx, "SELECT * FROM customer")
 	if err != nil {
 		panic(err)
 	}
-	// close the rows
 	defer rows.Close()
 
-	// Customer struct must be defined
 	type Customer struct {
 		FirstName string `db:"first_name"`
 		LastName  string `db:"last_name"`
