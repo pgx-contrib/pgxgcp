@@ -3,13 +3,13 @@ module github.com/pgx-contrib/pgxgcp
 go 1.26.7
 
 require (
-	cloud.google.com/go/cloudsqlconn v1.27.3
+	cloud.google.com/go/cloudsqlconn v1.27.2
 	cloud.google.com/go/datastore v1.29.0
 	cloud.google.com/go/firestore v1.30.0
 	cloud.google.com/go/storage v1.72.0
-	github.com/jackc/pgx/v5 v5.13.1-0.20261201022349-91e614867db0
-	github.com/onsi/ginkgo/v2 v2.39.1
-	github.com/onsi/gomega v1.47.1
+	github.com/jackc/pgx/v5 v5.13.0
+	github.com/onsi/ginkgo/v2 v2.38.0
+	github.com/onsi/gomega v1.46.0
 	github.com/pgx-contrib/pgxcache v0.0.0-20261110055155-325260075930
 	google.golang.org/grpc v1.86.0
 )

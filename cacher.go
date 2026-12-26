@@ -20,7 +20,7 @@ type FirestoreQuery struct {
 	ExpireAt time.Time `firestore:"query_expire_at"`
 }
 
-var _ pgxcache.QueryCacher = &FirestoreQueryCacher{}
+var _ pgxcache.QueryCacher = (*FirestoreQueryCacher)(nil)
 
 // FirestoreQueryCacher implements pgxcache.QueryCacher interface to use Google Firestore.
 type FirestoreQueryCacher struct {
@@ -96,7 +96,7 @@ type DatastoreQuery struct {
 	ExpireAt time.Time `datastore:"query_expire_at"`
 }
 
-var _ pgxcache.QueryCacher = &DatastoreQueryCacher{}
+var _ pgxcache.QueryCacher = (*DatastoreQueryCacher)(nil)
 
 // DatastoreQueryCacher implements pgxcache.QueryCacher interface to use Google Datastore.
 type DatastoreQueryCacher struct {
@@ -164,7 +164,7 @@ func (r *DatastoreQueryCacher) Reset(context.Context) error {
 	return nil
 }
 
-var _ pgxcache.QueryCacher = &StorageQueryCacher{}
+var _ pgxcache.QueryCacher = (*StorageQueryCacher)(nil)
 
 // StorageQueryCacher implements pgxcache.QueryCacher interface to use Google Cloud Storage.
 type StorageQueryCacher struct {
