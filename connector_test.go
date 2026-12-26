@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 
+	"cloud.google.com/go/cloudsqlconn"
 	"github.com/jackc/pgx/v5"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -65,14 +66,16 @@ var _ = Describe("Connector", func() {
 	})
 
 	// -------------------------------------------------------------------------
-	Describe("Options", func() {
-		It("accepts nil options safely without panicking", func() {
-			Expect(func() {
-				_ = pgxgcp.WithDialerOptions(nil)
-				_ = pgxgcp.WithDialOptions(nil)
-				_ = pgxgcp.WithInstanceConnectionName("project:region:instance")
-				_ = pgxgcp.WithCloseClient(true)
-			}).NotTo(Panic())
+	Describe("Options and NewConnector", func() {
+		It("returns an error when NewConnector receives invalid credentials JSON", func() {
+			_, err := pgxgcp.NewConnector(
+				ctx,
+				nil,
+				pgxgcp.WithDialerOptions(nil, cloudsqlconn.WithCredentialsJSON([]byte("not-json"))),
+				pgxgcp.WithDialOptions(nil, cloudsqlconn.WithPublicIP()),
+				pgxgcp.WithInstanceConnectionName("project:region:instance"),
+			)
+			Expect(err).To(HaveOccurred())
 		})
 	})
 
