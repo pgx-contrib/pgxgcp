@@ -27,7 +27,7 @@ go get github.com/pgx-contrib/pgxgcp
 
 ### Connector (Cloud SQL)
 
-The `Connector` uses the Cloud SQL Proxy dialer to connect to Cloud SQL instances. It hooks into `pgx.ConnConfig.BeforeConnect` and replaces the dial function when `GOOGLE_APPLICATION_CREDENTIALS` is set.
+The `Connector` uses the Cloud SQL Proxy dialer to connect to Cloud SQL instances. It hooks into `pgx.ConnConfig.BeforeConnect` and configures `DialFunc` to dial the Cloud SQL instance specified in `conn.Host`.
 
 ```go
 config, err := pgxpool.ParseConfig(os.Getenv("PGX_DATABASE_URL"))

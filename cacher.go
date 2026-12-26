@@ -2,6 +2,7 @@ package pgxgcp
 
 import (
 	"context"
+	"errors"
 	"io"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"cloud.google.com/go/firestore"
 	"cloud.google.com/go/storage"
 	"github.com/pgx-contrib/pgxcache"
+	"google.golang.org/api/iterator"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -30,9 +32,19 @@ type FirestoreQueryCacher struct {
 	Collection string
 }
 
-// Get gets a cache item from Google Firestore. Returns pointer to the item, a boolean
-// which represents whether key exists or not and an error.
+// Get gets a cache item from Google Firestore. Returns the cached item,
+// or (nil, nil) if the key does not exist or has expired.
 func (r *FirestoreQueryCacher) Get(ctx context.Context, key *pgxcache.QueryKey) (*pgxcache.QueryItem, error) {
+	if r == nil || r.Client == nil {
+		return nil, errors.New("pgxgcp: firestore client is nil")
+	}
+	if r.Collection == "" {
+		return nil, errors.New("pgxgcp: firestore collection is empty")
+	}
+	if key == nil {
+		return nil, errors.New("pgxgcp: query key is nil")
+	}
+
 	// create a row
 	row := &FirestoreQuery{
 		ID: key.String(),
@@ -66,6 +78,19 @@ func (r *FirestoreQueryCacher) Get(ctx context.Context, key *pgxcache.QueryKey) 
 
 // Set sets the given item into Google Firestore with provided TTL duration.
 func (r *FirestoreQueryCacher) Set(ctx context.Context, key *pgxcache.QueryKey, item *pgxcache.QueryItem, ttl time.Duration) error {
+	if r == nil || r.Client == nil {
+		return errors.New("pgxgcp: firestore client is nil")
+	}
+	if r.Collection == "" {
+		return errors.New("pgxgcp: firestore collection is empty")
+	}
+	if key == nil {
+		return errors.New("pgxgcp: query key is nil")
+	}
+	if item == nil {
+		return errors.New("pgxgcp: query item is nil")
+	}
+
 	// marshal the item
 	data, err := item.MarshalText()
 	if err != nil {
@@ -83,10 +108,46 @@ func (r *FirestoreQueryCacher) Set(ctx context.Context, key *pgxcache.QueryKey, 
 	return err
 }
 
-// Reset implements pgxcache.QueryCacher.
-func (r *FirestoreQueryCacher) Reset(context.Context) error {
-	// TODO: implement this method
-	return nil
+// Reset deletes all documents in the configured Firestore collection.
+func (r *FirestoreQueryCacher) Reset(ctx context.Context) error {
+	if r == nil || r.Client == nil {
+		return errors.New("pgxgcp: firestore client is nil")
+	}
+	if r.Collection == "" {
+		return errors.New("pgxgcp: firestore collection is empty")
+	}
+
+	it := r.Client.Collection(r.Collection).DocumentRefs(ctx)
+	bw := r.Client.BulkWriter(ctx)
+	var jobs []*firestore.BulkWriterJob
+
+	for {
+		ref, err := it.Next()
+		if errors.Is(err, iterator.Done) {
+			break
+		}
+		if err != nil {
+			bw.End()
+			return err
+		}
+
+		job, err := bw.Delete(ref)
+		if err != nil {
+			bw.End()
+			return err
+		}
+		jobs = append(jobs, job)
+	}
+
+	bw.End()
+
+	var errs []error
+	for _, job := range jobs {
+		if _, err := job.Results(); err != nil && status.Code(err) != codes.NotFound {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // DatastoreQuery represents a record in a Datastore kind.
@@ -106,9 +167,19 @@ type DatastoreQueryCacher struct {
 	Kind string
 }
 
-// Get gets a cache item from Google Datastore. Returns pointer to the item, a boolean
-// which represents whether key exists or not and an error.
+// Get gets a cache item from Google Datastore. Returns the cached item,
+// or (nil, nil) if the key does not exist or has expired.
 func (r *DatastoreQueryCacher) Get(ctx context.Context, key *pgxcache.QueryKey) (*pgxcache.QueryItem, error) {
+	if r == nil || r.Client == nil {
+		return nil, errors.New("pgxgcp: datastore client is nil")
+	}
+	if r.Kind == "" {
+		return nil, errors.New("pgxgcp: datastore kind is empty")
+	}
+	if key == nil {
+		return nil, errors.New("pgxgcp: query key is nil")
+	}
+
 	// get the item from the kind
 	row := &DatastoreQuery{
 		ID: key.String(),
@@ -117,8 +188,8 @@ func (r *DatastoreQueryCacher) Get(ctx context.Context, key *pgxcache.QueryKey) 
 	name := datastore.NameKey(r.Kind, row.ID, nil)
 	// get the item from Datastore
 	err := r.Client.Get(ctx, name, row)
-	switch err {
-	case nil:
+	switch {
+	case err == nil:
 		// check if the item has expired
 		if row.ExpireAt.Before(time.Now().UTC()) {
 			return nil, nil
@@ -130,7 +201,7 @@ func (r *DatastoreQueryCacher) Get(ctx context.Context, key *pgxcache.QueryKey) 
 			return nil, err
 		}
 		return item, nil
-	case datastore.ErrNoSuchEntity:
+	case errors.Is(err, datastore.ErrNoSuchEntity):
 		return nil, nil
 	default:
 		return nil, err
@@ -139,6 +210,19 @@ func (r *DatastoreQueryCacher) Get(ctx context.Context, key *pgxcache.QueryKey) 
 
 // Set sets the given item into Google Datastore with provided TTL duration.
 func (r *DatastoreQueryCacher) Set(ctx context.Context, key *pgxcache.QueryKey, item *pgxcache.QueryItem, ttl time.Duration) error {
+	if r == nil || r.Client == nil {
+		return errors.New("pgxgcp: datastore client is nil")
+	}
+	if r.Kind == "" {
+		return errors.New("pgxgcp: datastore kind is empty")
+	}
+	if key == nil {
+		return errors.New("pgxgcp: query key is nil")
+	}
+	if item == nil {
+		return errors.New("pgxgcp: query item is nil")
+	}
+
 	// marshal the item
 	data, err := item.MarshalText()
 	if err != nil {
@@ -158,9 +242,44 @@ func (r *DatastoreQueryCacher) Set(ctx context.Context, key *pgxcache.QueryKey, 
 	return err
 }
 
-// Reset implements pgxcache.QueryCacher.
-func (r *DatastoreQueryCacher) Reset(context.Context) error {
-	// TODO: implement this method
+// Reset deletes all entities of the configured Datastore kind.
+func (r *DatastoreQueryCacher) Reset(ctx context.Context) error {
+	if r == nil || r.Client == nil {
+		return errors.New("pgxgcp: datastore client is nil")
+	}
+	if r.Kind == "" {
+		return errors.New("pgxgcp: datastore kind is empty")
+	}
+
+	const maxDeleteBatch = 500
+
+	it := r.Client.Run(ctx, datastore.NewQuery(r.Kind).KeysOnly())
+	batch := make([]*datastore.Key, 0, maxDeleteBatch)
+
+	for {
+		key, err := it.Next(nil)
+		if errors.Is(err, iterator.Done) {
+			break
+		}
+		if err != nil {
+			return err
+		}
+
+		batch = append(batch, key)
+		if len(batch) == maxDeleteBatch {
+			if err := r.Client.DeleteMulti(ctx, batch); err != nil {
+				return err
+			}
+			batch = batch[:0]
+		}
+	}
+
+	if len(batch) > 0 {
+		if err := r.Client.DeleteMulti(ctx, batch); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 
@@ -176,26 +295,37 @@ type StorageQueryCacher struct {
 
 // Get implements pgxcache.QueryCacher.
 func (r *StorageQueryCacher) Get(ctx context.Context, key *pgxcache.QueryKey) (*pgxcache.QueryItem, error) {
+	if r == nil || r.Client == nil {
+		return nil, errors.New("pgxgcp: storage client is nil")
+	}
+	if r.Bucket == "" {
+		return nil, errors.New("pgxgcp: storage bucket is empty")
+	}
+	if key == nil {
+		return nil, errors.New("pgxgcp: query key is nil")
+	}
+
 	// create a new entity
 	entity := r.Client.Bucket(r.Bucket).Object(key.String())
 
-	// check the expiration via CustomTime
+	// ReaderObjectAttrs does not include CustomTime, so fetch full Attrs and pin
+	// the read to the observed Generation to avoid a TOCTOU race.
 	attr, err := entity.Attrs(ctx)
-	switch err {
-	case nil:
+	switch {
+	case err == nil:
 		if attr.CustomTime.Before(time.Now().UTC()) {
 			return nil, nil
 		}
-	case storage.ErrObjectNotExist:
+	case errors.Is(err, storage.ErrObjectNotExist):
 		return nil, nil
 	default:
 		return nil, err
 	}
 
-	// read the object data
-	reader, err := entity.NewReader(ctx)
-	switch err {
-	case nil:
+	// read the object data pinned to the generation checked above
+	reader, err := entity.If(storage.Conditions{GenerationMatch: attr.Generation}).NewReader(ctx)
+	switch {
+	case err == nil:
 		defer reader.Close()
 		// read the data
 		data, err := io.ReadAll(reader)
@@ -209,7 +339,7 @@ func (r *StorageQueryCacher) Get(ctx context.Context, key *pgxcache.QueryKey) (*
 			return nil, err
 		}
 		return item, nil
-	case storage.ErrObjectNotExist:
+	case errors.Is(err, storage.ErrObjectNotExist):
 		return nil, nil
 	default:
 		return nil, err
@@ -218,6 +348,19 @@ func (r *StorageQueryCacher) Get(ctx context.Context, key *pgxcache.QueryKey) (*
 
 // Set implements pgxcache.QueryCacher.
 func (r *StorageQueryCacher) Set(ctx context.Context, key *pgxcache.QueryKey, item *pgxcache.QueryItem, ttl time.Duration) error {
+	if r == nil || r.Client == nil {
+		return errors.New("pgxgcp: storage client is nil")
+	}
+	if r.Bucket == "" {
+		return errors.New("pgxgcp: storage bucket is empty")
+	}
+	if key == nil {
+		return errors.New("pgxgcp: query key is nil")
+	}
+	if item == nil {
+		return errors.New("pgxgcp: query item is nil")
+	}
+
 	// create a cancellable context so the upload is aborted on any error path
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -242,8 +385,31 @@ func (r *StorageQueryCacher) Set(ctx context.Context, key *pgxcache.QueryKey, it
 	return writer.Close()
 }
 
-// Reset implements pgxcache.QueryCacher.
-func (r *StorageQueryCacher) Reset(context.Context) error {
-	// TODO: implement this method
+// Reset deletes all objects in the configured Cloud Storage bucket.
+func (r *StorageQueryCacher) Reset(ctx context.Context) error {
+	if r == nil || r.Client == nil {
+		return errors.New("pgxgcp: storage client is nil")
+	}
+	if r.Bucket == "" {
+		return errors.New("pgxgcp: storage bucket is empty")
+	}
+
+	bucket := r.Client.Bucket(r.Bucket)
+	it := bucket.Objects(ctx, nil)
+
+	for {
+		attrs, err := it.Next()
+		if errors.Is(err, iterator.Done) {
+			break
+		}
+		if err != nil {
+			return err
+		}
+
+		if err := bucket.Object(attrs.Name).Delete(ctx); err != nil && !errors.Is(err, storage.ErrObjectNotExist) {
+			return err
+		}
+	}
+
 	return nil
 }
