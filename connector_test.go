@@ -65,6 +65,18 @@ var _ = Describe("Connector", func() {
 	})
 
 	// -------------------------------------------------------------------------
+	Describe("Options", func() {
+		It("accepts nil options safely without panicking", func() {
+			Expect(func() {
+				_ = pgxgcp.WithDialerOptions(nil)
+				_ = pgxgcp.WithDialOptions(nil)
+				_ = pgxgcp.WithInstanceConnectionName("project:region:instance")
+				_ = pgxgcp.WithCloseClient(true)
+			}).NotTo(Panic())
+		})
+	})
+
+	// -------------------------------------------------------------------------
 	Describe("Integration", Ordered, func() {
 		var connector *pgxgcp.Connector
 
@@ -74,7 +86,7 @@ var _ = Describe("Connector", func() {
 			}
 
 			var err error
-			connector, err = pgxgcp.Connect(ctx)
+			connector, err = pgxgcp.NewConnector(ctx)
 			Expect(err).NotTo(HaveOccurred())
 		})
 

@@ -29,7 +29,18 @@ type FirestoreQueryCacher struct {
 	// Client is the Firestore client.
 	Client *firestore.Client
 	// Collection is the name of the collection in Firestore.
-	Collection string
+	Collection  string
+	closeClient bool
+}
+
+// NewFirestoreQueryCacher creates a new [FirestoreQueryCacher] configured with opts.
+func NewFirestoreQueryCacher(client *firestore.Client, collection string, opts ...CacherOption) *FirestoreQueryCacher {
+	cfg := newCacherConfig(opts...)
+	return &FirestoreQueryCacher{
+		Client:      client,
+		Collection:  collection,
+		closeClient: cfg.closeClient,
+	}
 }
 
 // Get gets a cache item from Google Firestore. Returns the cached item,
@@ -65,7 +76,7 @@ func (r *FirestoreQueryCacher) Get(ctx context.Context, key *pgxcache.QueryKey) 
 
 		item := &pgxcache.QueryItem{}
 		// unmarshal the result
-		if err := item.UnmarshalText(row.Data); err != nil {
+		if err := item.UnmarshalBinary(row.Data); err != nil {
 			return nil, err
 		}
 		return item, nil
@@ -92,7 +103,7 @@ func (r *FirestoreQueryCacher) Set(ctx context.Context, key *pgxcache.QueryKey, 
 	}
 
 	// marshal the item
-	data, err := item.MarshalText()
+	data, err := item.MarshalBinary()
 	if err != nil {
 		return err
 	}
@@ -106,6 +117,33 @@ func (r *FirestoreQueryCacher) Set(ctx context.Context, key *pgxcache.QueryKey, 
 
 	_, err = r.Client.Collection(r.Collection).Doc(row.ID).Set(ctx, row)
 	return err
+}
+
+// Delete removes a single cached item from Google Firestore.
+func (r *FirestoreQueryCacher) Delete(ctx context.Context, key *pgxcache.QueryKey) error {
+	if r == nil || r.Client == nil {
+		return errors.New("pgxgcp: firestore client is nil")
+	}
+	if r.Collection == "" {
+		return errors.New("pgxgcp: firestore collection is empty")
+	}
+	if key == nil {
+		return errors.New("pgxgcp: query key is nil")
+	}
+
+	_, err := r.Client.Collection(r.Collection).Doc(key.String()).Delete(ctx)
+	if status.Code(err) == codes.NotFound {
+		return nil
+	}
+	return err
+}
+
+// Close closes the underlying Firestore client if [WithCloseClient](true) was set.
+func (r *FirestoreQueryCacher) Close() error {
+	if r == nil || r.Client == nil || !r.closeClient {
+		return nil
+	}
+	return r.Client.Close()
 }
 
 // Reset deletes all documents in the configured Firestore collection.
@@ -164,7 +202,18 @@ type DatastoreQueryCacher struct {
 	// Client is the Datastore client.
 	Client *datastore.Client
 	// Kind is the name of the kind in Datastore.
-	Kind string
+	Kind        string
+	closeClient bool
+}
+
+// NewDatastoreQueryCacher creates a new [DatastoreQueryCacher] configured with opts.
+func NewDatastoreQueryCacher(client *datastore.Client, kind string, opts ...CacherOption) *DatastoreQueryCacher {
+	cfg := newCacherConfig(opts...)
+	return &DatastoreQueryCacher{
+		Client:      client,
+		Kind:        kind,
+		closeClient: cfg.closeClient,
+	}
 }
 
 // Get gets a cache item from Google Datastore. Returns the cached item,
@@ -197,7 +246,7 @@ func (r *DatastoreQueryCacher) Get(ctx context.Context, key *pgxcache.QueryKey) 
 
 		item := &pgxcache.QueryItem{}
 		// unmarshal the result
-		if err := item.UnmarshalText(row.Data); err != nil {
+		if err := item.UnmarshalBinary(row.Data); err != nil {
 			return nil, err
 		}
 		return item, nil
@@ -224,7 +273,7 @@ func (r *DatastoreQueryCacher) Set(ctx context.Context, key *pgxcache.QueryKey, 
 	}
 
 	// marshal the item
-	data, err := item.MarshalText()
+	data, err := item.MarshalBinary()
 	if err != nil {
 		return err
 	}
@@ -240,6 +289,34 @@ func (r *DatastoreQueryCacher) Set(ctx context.Context, key *pgxcache.QueryKey, 
 	// set the item into Datastore
 	_, err = r.Client.Put(ctx, name, row)
 	return err
+}
+
+// Delete removes a single cached item from Google Datastore.
+func (r *DatastoreQueryCacher) Delete(ctx context.Context, key *pgxcache.QueryKey) error {
+	if r == nil || r.Client == nil {
+		return errors.New("pgxgcp: datastore client is nil")
+	}
+	if r.Kind == "" {
+		return errors.New("pgxgcp: datastore kind is empty")
+	}
+	if key == nil {
+		return errors.New("pgxgcp: query key is nil")
+	}
+
+	name := datastore.NameKey(r.Kind, key.String(), nil)
+	err := r.Client.Delete(ctx, name)
+	if errors.Is(err, datastore.ErrNoSuchEntity) {
+		return nil
+	}
+	return err
+}
+
+// Close closes the underlying Datastore client if [WithCloseClient](true) was set.
+func (r *DatastoreQueryCacher) Close() error {
+	if r == nil || r.Client == nil || !r.closeClient {
+		return nil
+	}
+	return r.Client.Close()
 }
 
 // Reset deletes all entities of the configured Datastore kind.
@@ -290,7 +367,18 @@ type StorageQueryCacher struct {
 	// Client is the Cloud Storage client.
 	Client *storage.Client
 	// Bucket is the name of the Cloud Storage bucket.
-	Bucket string
+	Bucket      string
+	closeClient bool
+}
+
+// NewStorageQueryCacher creates a new [StorageQueryCacher] configured with opts.
+func NewStorageQueryCacher(client *storage.Client, bucket string, opts ...CacherOption) *StorageQueryCacher {
+	cfg := newCacherConfig(opts...)
+	return &StorageQueryCacher{
+		Client:      client,
+		Bucket:      bucket,
+		closeClient: cfg.closeClient,
+	}
 }
 
 // Get implements pgxcache.QueryCacher.
@@ -335,7 +423,7 @@ func (r *StorageQueryCacher) Get(ctx context.Context, key *pgxcache.QueryKey) (*
 
 		item := &pgxcache.QueryItem{}
 		// unmarshal the result
-		if err := item.UnmarshalText(data); err != nil {
+		if err := item.UnmarshalBinary(data); err != nil {
 			return nil, err
 		}
 		return item, nil
@@ -372,7 +460,7 @@ func (r *StorageQueryCacher) Set(ctx context.Context, key *pgxcache.QueryKey, it
 	// set the expiry via CustomTime; the upload is only committed on Close
 	writer.CustomTime = time.Now().UTC().Add(ttl)
 
-	data, err := item.MarshalText()
+	data, err := item.MarshalBinary()
 	if err != nil {
 		return err
 	}
@@ -383,6 +471,33 @@ func (r *StorageQueryCacher) Set(ctx context.Context, key *pgxcache.QueryKey, it
 
 	// Close finalises and commits the upload; its error must not be discarded
 	return writer.Close()
+}
+
+// Delete removes a single cached item from Google Cloud Storage.
+func (r *StorageQueryCacher) Delete(ctx context.Context, key *pgxcache.QueryKey) error {
+	if r == nil || r.Client == nil {
+		return errors.New("pgxgcp: storage client is nil")
+	}
+	if r.Bucket == "" {
+		return errors.New("pgxgcp: storage bucket is empty")
+	}
+	if key == nil {
+		return errors.New("pgxgcp: query key is nil")
+	}
+
+	err := r.Client.Bucket(r.Bucket).Object(key.String()).Delete(ctx)
+	if errors.Is(err, storage.ErrObjectNotExist) {
+		return nil
+	}
+	return err
+}
+
+// Close closes the underlying Cloud Storage client if [WithCloseClient](true) was set.
+func (r *StorageQueryCacher) Close() error {
+	if r == nil || r.Client == nil || !r.closeClient {
+		return nil
+	}
+	return r.Client.Close()
 }
 
 // Reset deletes all objects in the configured Cloud Storage bucket.

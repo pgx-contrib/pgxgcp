@@ -10,18 +10,24 @@ import (
 	"github.com/pgx-contrib/pgxgcp"
 )
 
-func ExampleConnector() {
-	config, err := pgxpool.ParseConfig(os.Getenv("PGX_DATABASE_URL"))
+func ExampleNewConnector() {
+	dsn := os.Getenv("PGX_DATABASE_URL")
+	if dsn == "" {
+		return
+	}
+
+	config, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		panic(err)
 	}
 
-	ctx := context.TODO()
+	ctx := context.Background()
 	// Create a new pgxgcp.Connector
-	connector, err := pgxgcp.Connect(ctx)
+	connector, err := pgxgcp.NewConnector(ctx)
 	if err != nil {
 		panic(err)
 	}
+	defer connector.Close()
 
 	// Set BeforeConnect hook to connector.BeforeConnect
 	config.BeforeConnect = connector.BeforeConnect
@@ -31,6 +37,7 @@ func ExampleConnector() {
 	if err != nil {
 		panic(err)
 	}
+	defer conn.Close()
 
 	rows, err := conn.Query(ctx, "SELECT * from organization")
 	if err != nil {

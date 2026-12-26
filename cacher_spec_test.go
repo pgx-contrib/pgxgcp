@@ -40,11 +40,16 @@ var _ = Describe("FirestoreQueryCacher", func() {
 			Expect(noCollection.Set(ctx, key, item, time.Minute)).To(HaveOccurred())
 			Expect(noCollection.Reset(ctx)).To(HaveOccurred())
 
-			valid := &pgxgcp.FirestoreQueryCacher{Client: &firestore.Client{}, Collection: "queries"}
+			valid := pgxgcp.NewFirestoreQueryCacher(&firestore.Client{}, "queries")
 			_, err = valid.Get(ctx, nil)
 			Expect(err).To(HaveOccurred())
 			Expect(valid.Set(ctx, nil, item, time.Minute)).To(HaveOccurred())
 			Expect(valid.Set(ctx, key, nil, time.Minute)).To(HaveOccurred())
+			Expect(valid.Delete(ctx, nil)).To(HaveOccurred())
+			Expect(nilCacher.Delete(ctx, key)).To(HaveOccurred())
+			Expect(empty.Delete(ctx, key)).To(HaveOccurred())
+			Expect(noCollection.Delete(ctx, key)).To(HaveOccurred())
+			Expect(valid.Close()).To(Succeed())
 		})
 	})
 
@@ -140,11 +145,16 @@ var _ = Describe("DatastoreQueryCacher", func() {
 			Expect(noKind.Set(ctx, key, item, time.Minute)).To(HaveOccurred())
 			Expect(noKind.Reset(ctx)).To(HaveOccurred())
 
-			valid := &pgxgcp.DatastoreQueryCacher{Client: &datastore.Client{}, Kind: "queries"}
+			valid := pgxgcp.NewDatastoreQueryCacher(&datastore.Client{}, "queries")
 			_, err = valid.Get(ctx, nil)
 			Expect(err).To(HaveOccurred())
 			Expect(valid.Set(ctx, nil, item, time.Minute)).To(HaveOccurred())
 			Expect(valid.Set(ctx, key, nil, time.Minute)).To(HaveOccurred())
+			Expect(valid.Delete(ctx, nil)).To(HaveOccurred())
+			Expect(nilCacher.Delete(ctx, key)).To(HaveOccurred())
+			Expect(empty.Delete(ctx, key)).To(HaveOccurred())
+			Expect(noKind.Delete(ctx, key)).To(HaveOccurred())
+			Expect(valid.Close()).To(Succeed())
 		})
 	})
 
@@ -240,11 +250,16 @@ var _ = Describe("StorageQueryCacher", func() {
 			Expect(noBucket.Set(ctx, key, item, time.Minute)).To(HaveOccurred())
 			Expect(noBucket.Reset(ctx)).To(HaveOccurred())
 
-			valid := &pgxgcp.StorageQueryCacher{Client: &storage.Client{}, Bucket: "queries"}
+			valid := pgxgcp.NewStorageQueryCacher(&storage.Client{}, "queries")
 			_, err = valid.Get(ctx, nil)
 			Expect(err).To(HaveOccurred())
 			Expect(valid.Set(ctx, nil, item, time.Minute)).To(HaveOccurred())
 			Expect(valid.Set(ctx, key, nil, time.Minute)).To(HaveOccurred())
+			Expect(valid.Delete(ctx, nil)).To(HaveOccurred())
+			Expect(nilCacher.Delete(ctx, key)).To(HaveOccurred())
+			Expect(empty.Delete(ctx, key)).To(HaveOccurred())
+			Expect(noBucket.Delete(ctx, key)).To(HaveOccurred())
+			Expect(valid.Close()).To(Succeed())
 		})
 	})
 

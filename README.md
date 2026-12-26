@@ -37,10 +37,11 @@ if err != nil {
 
 ctx := context.TODO()
 // Create a new pgxgcp.Connector
-connector, err := pgxgcp.Connect(ctx)
+connector, err := pgxgcp.NewConnector(ctx)
 if err != nil {
     panic(err)
 }
+defer connector.Close()
 
 // Set BeforeConnect hook to connector.BeforeConnect
 config.BeforeConnect = connector.BeforeConnect
@@ -82,20 +83,15 @@ if err != nil {
 }
 
 // Create a new cacher
-cacher := &pgxgcp.FirestoreQueryCacher{
-    Client:     client,
-    Collection: "queries",
-}
+cacher := pgxgcp.NewFirestoreQueryCacher(client, "queries")
 
 // create a new querier
-querier := &pgxcache.Querier{
-    Options: &pgxcache.QueryOptions{
-        MaxLifetime: 30 * time.Second,
-        MaxRows:     1,
-    },
-    Cacher:  cacher,
-    Querier: conn,
-}
+querier := pgxcache.New(
+    conn,
+    pgxcache.WithCacher(cacher),
+    pgxcache.WithMaxLifetime(30*time.Second),
+    pgxcache.WithMaxRows(1),
+)
 
 rows, err := querier.Query(context.TODO(), "SELECT * from customer")
 ```
@@ -112,20 +108,15 @@ if err != nil {
 }
 
 // Create a new cacher
-cacher := &pgxgcp.DatastoreQueryCacher{
-    Client: client,
-    Kind:   "queries",
-}
+cacher := pgxgcp.NewDatastoreQueryCacher(client, "queries")
 
 // create a new querier
-querier := &pgxcache.Querier{
-    Options: &pgxcache.QueryOptions{
-        MaxLifetime: 30 * time.Second,
-        MaxRows:     1,
-    },
-    Cacher:  cacher,
-    Querier: conn,
-}
+querier := pgxcache.New(
+    conn,
+    pgxcache.WithCacher(cacher),
+    pgxcache.WithMaxLifetime(30*time.Second),
+    pgxcache.WithMaxRows(1),
+)
 
 rows, err := querier.Query(context.TODO(), "SELECT * from customer")
 ```
@@ -142,20 +133,15 @@ if err != nil {
 }
 
 // Create a new cacher
-cacher := &pgxgcp.StorageQueryCacher{
-    Client: client,
-    Bucket: "queries",
-}
+cacher := pgxgcp.NewStorageQueryCacher(client, "queries")
 
 // create a new querier
-querier := &pgxcache.Querier{
-    Options: &pgxcache.QueryOptions{
-        MaxLifetime: 30 * time.Second,
-        MaxRows:     1,
-    },
-    Cacher:  cacher,
-    Querier: conn,
-}
+querier := pgxcache.New(
+    conn,
+    pgxcache.WithCacher(cacher),
+    pgxcache.WithMaxLifetime(30*time.Second),
+    pgxcache.WithMaxRows(1),
+)
 
 rows, err := querier.Query(context.TODO(), "SELECT * from customer")
 ```
