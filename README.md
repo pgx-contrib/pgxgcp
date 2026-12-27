@@ -10,7 +10,7 @@
 
 Google Cloud SQL Connector for [pgx v5](https://github.com/jackc/pgx).
 
-> Looking for Firestore, Datastore, or Cloud Storage query caching? Those backends moved to [`github.com/pgx-contrib/pgxcache/gcp`](https://github.com/pgx-contrib/pgxcache/tree/main/gcp).
+> Looking for Firestore, Datastore, or Cloud Storage query caching? Those backends moved to [`github.com/pgx-contrib/pgxcache/pgxfirestore`](https://github.com/pgx-contrib/pgxcache/tree/main/pgxfirestore), [`github.com/pgx-contrib/pgxcache/pgxdatastore`](https://github.com/pgx-contrib/pgxcache/tree/main/pgxdatastore), and [`github.com/pgx-contrib/pgxcache/pgxgcs`](https://github.com/pgx-contrib/pgxcache/tree/main/pgxgcs).
 
 ## Features
 
