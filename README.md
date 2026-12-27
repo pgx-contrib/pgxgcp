@@ -76,12 +76,8 @@ for rows.Next() {
 
 ### DevContainer
 
-Open in VS Code with the Dev Containers extension. The environment provides Go,
-PostgreSQL 18, and Nix automatically.
-
-```
-PGX_DATABASE_URL=postgres://vscode@postgres:5432/pgxgcp?sslmode=disable
-```
+Open in VS Code with the Dev Containers extension. The environment provides Go
+and Nix automatically.
 
 ### Nix
 
