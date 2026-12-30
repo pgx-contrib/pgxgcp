@@ -46,8 +46,8 @@ func WithDialOptions(opts ...cloudsqlconn.DialOption) Option {
 }
 
 // WithInstanceConnectionName overrides the Cloud SQL instance connection name
-// (project:region:instance) used when dialing. When empty, [pgx.ConnConfig.Host]
-// is used.
+// (project:region:instance) used when dialing, whatever the host is. When empty,
+// the instance is the one [pgx.ConnConfig.Host] names, if any.
 func WithInstanceConnectionName(name string) Option {
 	return func(c *connectorConfig) {
 		c.instanceConnectionName = name
