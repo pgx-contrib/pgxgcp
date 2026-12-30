@@ -27,7 +27,17 @@ go get github.com/pgx-contrib/pgxgcp
 
 ### Connector (Cloud SQL)
 
-The `Connector` uses the Cloud SQL Proxy dialer to connect to Cloud SQL instances. It hooks into `pgx.ConnConfig.BeforeConnect` and configures `DialFunc` to dial the Cloud SQL instance specified in `conn.Host` (or overridden via `WithInstanceConnectionName`).
+The `Connector` uses the Cloud SQL Proxy dialer to connect to Cloud SQL instances. It hooks into `pgx.ConnConfig.BeforeConnect` and configures `DialFunc` to dial the Cloud SQL instance that the host names, or the one of `WithInstanceConnectionName`.
+
+The host names an instance as on Cloud Run:
+
+```
+postgres://user@/database?host=/cloudsql/project:region:instance
+```
+
+pgx uses no TLS of its own with such a host, as the dialer has its own. A bare `host=project:region:instance` works too, with `sslmode=disable`.
+
+With any other host the connector does nothing, and needs no Google credentials: the same code connects to a local database. They are read at the first connection to an instance, or by `NewConnector` when it has `WithInstanceConnectionName`. To dial an instance by a DNS name, use that option.
 
 ```go
 config, err := pgxpool.ParseConfig(os.Getenv("PGX_DATABASE_URL"))
